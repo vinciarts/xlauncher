@@ -249,9 +249,7 @@ fun SettingsScreen(
                                 exportBackupLauncher.launch(LauncherSettingsBackup.defaultFileName())
                             },
                             onLaunchImportBackup = {
-                                importBackupLauncher.launch(
-                                    arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")
-                                )
+                                importBackupLauncher.launch(arrayOf("application/json"))
                             },
                         )
 
