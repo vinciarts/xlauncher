@@ -59,7 +59,7 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.WidgetPickerScreen
 import com.example.ui.screens.performGestureTriggerHaptic
-import com.example.ui.theme.QingfengLauncherTheme
+import com.example.ui.theme.XLauncherTheme
 import com.example.viewmodel.LauncherViewModel
 import com.example.widget.WidgetHostController
 
@@ -106,7 +106,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
-            QingfengLauncherTheme {
+            XLauncherTheme {
                 LauncherRoot(
                     viewModel = viewModel,
                     widgetHostController = widgetHostController,

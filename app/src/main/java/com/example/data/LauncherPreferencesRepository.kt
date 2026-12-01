@@ -109,7 +109,7 @@ private fun decodeEncodedListHelper(raw: String?): List<String> =
         ?: emptyList()
 
 private val Context.launcherDataStore: DataStore<Preferences> by preferencesDataStore(
-    name = "qingfeng_launcher_v2",
+    name = "xlauncher_prefs",
     produceMigrations = { listOf(LauncherPrefsMigration) },
 )
 
