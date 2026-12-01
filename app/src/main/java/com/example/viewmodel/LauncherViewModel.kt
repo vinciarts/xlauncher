@@ -1394,6 +1394,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun replacePlaceholderWidget(placeholderId: Int, newAppWidgetId: Int) {
+        viewModelScope.launch {
+            prefsRepository.replacePlaceholderWidget(placeholderId, newAppWidgetId)
+        }
+    }
+
     fun hasContactsPermission(): Boolean = searchRepository.hasContactsPermission()
 
     fun refreshSearchSourcesIfEnabled() {

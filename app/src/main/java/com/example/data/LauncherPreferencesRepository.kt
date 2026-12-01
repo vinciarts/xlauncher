@@ -1358,10 +1358,20 @@ class LauncherPreferencesRepository(private val context: Context) {
     suspend fun pruneMissingWidgets(validIds: Set<Int>) {
         context.launcherDataStore.edit { prefs ->
             val current = decodePlacedWidgets(prefs[Keys.PLACED_WIDGETS])
-            val filtered = current.filter { it.appWidgetId in validIds }
+            val filtered = current.filter { it.isPlaceholder || it.appWidgetId in validIds }
             if (filtered.size != current.size) {
                 prefs[Keys.PLACED_WIDGETS] = encodePlacedWidgets(filtered)
             }
+        }
+    }
+
+    suspend fun replacePlaceholderWidget(placeholderId: Int, newAppWidgetId: Int) {
+        context.launcherDataStore.edit { prefs ->
+            val current = decodePlacedWidgets(prefs[Keys.PLACED_WIDGETS])
+            val updated = current.map { w ->
+                if (w.appWidgetId == placeholderId) w.copy(appWidgetId = newAppWidgetId) else w
+            }
+            prefs[Keys.PLACED_WIDGETS] = encodePlacedWidgets(updated)
         }
     }
 
@@ -1453,6 +1463,7 @@ class LauncherPreferencesRepository(private val context: Context) {
             prefs[Keys.HOME_GRID_COLUMNS] = restored.homeGridColumns
             prefs[Keys.HOME_GRID_ROWS] = restored.homeGridRows
             prefs[Keys.HOME_APPS_GRID] = encodePlacedHomeApps(restored.placedHomeApps)
+            prefs[Keys.PLACED_WIDGETS] = encodePlacedWidgets(restored.placedWidgets)
 
             prefs[Keys.DOCK_KEYS] = encodeList(restored.dockKeys)
             prefs[Keys.DOCK_MAX_ITEMS] = restored.dockMaxItems

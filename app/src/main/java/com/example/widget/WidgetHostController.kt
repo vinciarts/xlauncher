@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -261,7 +262,19 @@ class WidgetHostController(private val context: Context) {
     fun allocateAppWidgetId(): Int = appWidgetHost.allocateAppWidgetId()
 
     fun getProviderInfo(appWidgetId: Int): AppWidgetProviderInfo? =
-        runCatching { appWidgetManager.getAppWidgetInfo(appWidgetId) }.getOrNull()
+        if (appWidgetId <= 0) null
+        else runCatching { appWidgetManager.getAppWidgetInfo(appWidgetId) }.getOrNull()
+
+    fun findProviderInfoByComponent(providerComponent: String): AppWidgetProviderInfo? {
+        val target = ComponentName.unflattenFromString(providerComponent) ?: return null
+        val providers = runCatching { appWidgetManager.installedProviders }.getOrNull() ?: return null
+        return providers.firstOrNull { it.provider == target }
+    }
+
+    fun resolveProviderLabel(providerComponent: String): String? {
+        val info = findProviderInfoByComponent(providerComponent) ?: return null
+        return runCatching { info.loadLabel(context.packageManager) }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
 
     fun tryBindWidget(appWidgetId: Int, info: AppWidgetProviderInfo): Boolean {
         return runCatching {

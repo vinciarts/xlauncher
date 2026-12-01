@@ -166,6 +166,7 @@ fun HomeScreen(
     onAppSwipe: (AppItem, SwipeDirection, AppActionOrigin) -> Unit,
     onResizeWidget: (Int, Int, Int, Int, Int) -> Unit,
     onSelectEditWidget: (PlacedWidget) -> Unit,
+    onRestorePlaceholderWidget: (PlacedWidget) -> Unit = {},
     onDismissResizeWidget: () -> Unit,
     onExitHomeEditMode: () -> Unit,
     onMoveHomeAppToCell: (String, Int, Int, Int, Int) -> Unit,
@@ -1039,6 +1040,7 @@ fun HomeScreen(
                                     resizingWidgetBounds = bounds
                                 },
                                 onSelectEditWidget = onSelectEditWidget,
+                                onRestorePlaceholderWidget = onRestorePlaceholderWidget,
                                 onIconDownPointer = { id, dirs ->
                                     lastIconPointerId = id
                                     lastIconBoundDirs = dirs

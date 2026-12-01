@@ -254,7 +254,10 @@ data class PlacedWidget(
     val providerComponent: String,
     val cellX: Int = -1,
     val cellY: Int = -1,
-)
+) {
+    val isPlaceholder: Boolean
+        get() = appWidgetId < 0
+}
 
 @Immutable
 data class PlacedHomeApp(

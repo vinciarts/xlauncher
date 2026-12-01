@@ -197,6 +197,9 @@
     <string name="widget_resize_height">Height (rows)</string>
     <string name="widget_add_error">Unable to add widget</string>
     <string name="widget_unavailable_label">Widget unavailable</string>
+    <string name="widget_restore_tap_label">Tap to restore · %1$s</string>
+    <string name="widget_restore_not_installed">Not installed · %1$s</string>
+    <string name="widget_restore_app_missing">Install the app providing this widget first</string>
 
     <!-- Universal Search & Sources -->
     <string name="search_universal_placeholder">Search apps, contacts, files…</string>

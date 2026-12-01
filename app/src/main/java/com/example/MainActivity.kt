@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
     private var pendingWidgetInfo: AppWidgetProviderInfo? = null
     private var pendingWidgetPage: Int = 0
     private var pendingWidgetIsReconfigure: Boolean = false
+    private var pendingRestorePlaceholderId: Int? = null
     private var isActivityStarted: Boolean = false
 
     private val bindWidgetLauncher = registerForActivityResult(
@@ -112,6 +113,7 @@ class MainActivity : ComponentActivity() {
                     launchedAsHome = intent?.hasCategory(Intent.CATEGORY_HOME) == true,
                     onPickWidget = ::beginAddWidget,
                     onReconfigureWidget = ::beginReconfigureWidget,
+                    onRestorePlaceholderWidget = ::beginRestorePlaceholderWidget,
                     onDeleteWidget = ::deletePlacedWidget,
                 )
             }
@@ -183,6 +185,7 @@ class MainActivity : ComponentActivity() {
             val info = pendingWidgetInfo
             val page = pendingWidgetPage
             val isReconfigure = pendingWidgetIsReconfigure
+            val restorePlaceholderId = pendingRestorePlaceholderId
             clearPendingWidgetState()
 
             if (isReconfigure) {
@@ -190,7 +193,7 @@ class MainActivity : ComponentActivity() {
             }
 
             if (resultCode == RESULT_OK && widgetId != AppWidgetManager.INVALID_APPWIDGET_ID && info != null) {
-                finalizeWidgetPlacement(widgetId, info, page)
+                finalizeWidgetPlacement(widgetId, info, page, restorePlaceholderId)
             } else if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                 widgetHostController.deleteWidget(widgetId)
             }
@@ -212,9 +215,46 @@ class MainActivity : ComponentActivity() {
         pendingWidgetInfo = info
         pendingWidgetPage = targetPage
         pendingWidgetIsReconfigure = false
+        pendingRestorePlaceholderId = null
 
         if (widgetHostController.tryBindWidget(appWidgetId, info)) {
             continueAfterWidgetBound(appWidgetId, info, targetPage)
+        } else {
+            val bindIntent = widgetHostController.createBindIntent(appWidgetId, info)
+            val launched = runCatching {
+                bindWidgetLauncher.launch(bindIntent)
+                true
+            }.getOrDefault(false)
+            if (!launched) {
+                widgetHostController.deleteWidget(appWidgetId)
+                clearPendingWidgetState()
+                viewModel.showMessage(getString(R.string.widget_add_error))
+            }
+        }
+    }
+
+    private fun beginRestorePlaceholderWidget(placeholder: PlacedWidget) {
+        if (!placeholder.isPlaceholder) return
+        val info = widgetHostController.findProviderInfoByComponent(placeholder.providerComponent)
+        if (info == null) {
+            viewModel.showMessage(getString(R.string.widget_restore_app_missing))
+            return
+        }
+        val appWidgetId = runCatching { widgetHostController.allocateAppWidgetId() }
+            .getOrDefault(AppWidgetManager.INVALID_APPWIDGET_ID)
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            viewModel.showMessage(getString(R.string.widget_add_error))
+            return
+        }
+
+        pendingWidgetId = appWidgetId
+        pendingWidgetInfo = info
+        pendingWidgetPage = placeholder.pageIndex
+        pendingWidgetIsReconfigure = false
+        pendingRestorePlaceholderId = placeholder.appWidgetId
+
+        if (widgetHostController.tryBindWidget(appWidgetId, info)) {
+            continueAfterWidgetBound(appWidgetId, info, placeholder.pageIndex)
         } else {
             val bindIntent = widgetHostController.createBindIntent(appWidgetId, info)
             val launched = runCatching {
@@ -234,6 +274,7 @@ class MainActivity : ComponentActivity() {
         info: AppWidgetProviderInfo,
         targetPage: Int,
     ) {
+        val restorePlaceholderId = pendingRestorePlaceholderId
         if (widgetHostController.needsInitialConfiguration(info)) {
             val launched = runCatching {
                 widgetHostController.appWidgetHost.startAppWidgetConfigureActivityForResult(
@@ -247,11 +288,11 @@ class MainActivity : ComponentActivity() {
             }.getOrDefault(false)
             if (!launched) {
                 clearPendingWidgetState()
-                finalizeWidgetPlacement(appWidgetId, info, targetPage)
+                finalizeWidgetPlacement(appWidgetId, info, targetPage, restorePlaceholderId)
             }
         } else {
             clearPendingWidgetState()
-            finalizeWidgetPlacement(appWidgetId, info, targetPage)
+            finalizeWidgetPlacement(appWidgetId, info, targetPage, restorePlaceholderId)
         }
     }
 
@@ -282,7 +323,12 @@ class MainActivity : ComponentActivity() {
         appWidgetId: Int,
         info: AppWidgetProviderInfo,
         targetPage: Int,
+        restorePlaceholderId: Int? = null,
     ) {
+        if (restorePlaceholderId != null) {
+            viewModel.replacePlaceholderWidget(restorePlaceholderId, appWidgetId)
+            return
+        }
         val cols = viewModel.uiState.value.settings.homeGridColumns
         val rows = viewModel.uiState.value.settings.homeGridRows
         val (spanX, spanY) = widgetHostController.computeDefaultSpan(info, cols, rows)
@@ -298,12 +344,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun deletePlacedWidget(widget: PlacedWidget) {
-        widgetHostController.deleteWidget(widget.appWidgetId)
+        if (!widget.isPlaceholder) {
+            widgetHostController.deleteWidget(widget.appWidgetId)
+        }
         viewModel.removeWidget(widget.appWidgetId)
     }
 
     private fun pruneOrphanedWidgets() {
-        val placed = viewModel.uiState.value.settings.placedWidgets
+        val placed = viewModel.uiState.value.settings.placedWidgets.filterNot { it.isPlaceholder }
         if (placed.isEmpty()) return
         val validIds = widgetHostController.validWidgetIds(placed.map { it.appWidgetId })
         if (validIds.size < placed.size) {
@@ -319,6 +367,7 @@ class MainActivity : ComponentActivity() {
         pendingWidgetInfo = null
         pendingWidgetPage = 0
         pendingWidgetIsReconfigure = false
+        pendingRestorePlaceholderId = null
     }
 
     companion object {
@@ -334,6 +383,7 @@ private fun LauncherRoot(
     launchedAsHome: Boolean,
     onPickWidget: (WidgetCatalogItem) -> Unit,
     onReconfigureWidget: (PlacedWidget) -> Unit,
+    onRestorePlaceholderWidget: (PlacedWidget) -> Unit,
     onDeleteWidget: (PlacedWidget) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -470,6 +520,7 @@ private fun LauncherRoot(
             onAppSwipe = viewModel::onAppSwiped,
             onResizeWidget = viewModel::resizeWidget,
             onSelectEditWidget = viewModel::selectEditWidget,
+            onRestorePlaceholderWidget = onRestorePlaceholderWidget,
             onDismissResizeWidget = viewModel::dismissResizeWidget,
             onExitHomeEditMode = viewModel::exitHomeEditMode,
             onMoveHomeAppToCell = viewModel::moveHomeAppToCell,

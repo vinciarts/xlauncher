@@ -1,18 +1,26 @@
 package com.example.ui.screens.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -42,6 +50,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -125,6 +135,7 @@ internal fun HomePageContent(
     widgetMenuHost: WidgetContextMenuHost,
     onResizingWidgetBoundsChanged: (Rect) -> Unit,
     onSelectEditWidget: (PlacedWidget) -> Unit,
+    onRestorePlaceholderWidget: (PlacedWidget) -> Unit = {},
     onIconDownPointer: (Long, Set<SwipeDirection>) -> Unit,
     onWidgetTouchDown: (Long?) -> Unit,
     onAppClick: (AppItem) -> Unit,
@@ -206,6 +217,7 @@ internal fun HomePageContent(
                                     widgetHostController = widgetHostController,
                                     onResizingBoundsChanged = onResizingWidgetBoundsChanged,
                                     onSelectInEditMode = { onSelectEditWidget(widget) },
+                                    onRestorePlaceholder = { onRestorePlaceholderWidget(widget) },
                                     onWidgetDragStart = { bounds, pos -> onWidgetDragStart(widget, bounds, pos) },
                                     onWidgetDragMove = onWidgetDragMove,
                                     onWidgetDragEnd = onWidgetDragEnd,
@@ -300,6 +312,7 @@ private fun HomeWidgetSlot(
     widgetHostController: WidgetHostController,
     onResizingBoundsChanged: (Rect) -> Unit,
     onSelectInEditMode: () -> Unit,
+    onRestorePlaceholder: () -> Unit,
     onWidgetDragStart: (Rect, Offset) -> Unit,
     onWidgetDragMove: (Offset) -> Unit,
     onWidgetDragEnd: (Offset) -> Unit,
@@ -311,6 +324,7 @@ private fun HomeWidgetSlot(
     val currentOnTouchDown by rememberUpdatedState(onTouchDown)
     val currentOnLongClick by rememberUpdatedState(onLongClick)
     val currentOnSelectInEditMode by rememberUpdatedState(onSelectInEditMode)
+    val currentOnRestorePlaceholder by rememberUpdatedState(onRestorePlaceholder)
     val currentOnWidgetDragStart by rememberUpdatedState(onWidgetDragStart)
     val currentOnWidgetDragMove by rememberUpdatedState(onWidgetDragMove)
     val currentOnWidgetDragEnd by rememberUpdatedState(onWidgetDragEnd)
@@ -379,6 +393,58 @@ private fun HomeWidgetSlot(
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
+            }
+        } else if (widget.isPlaceholder) {
+            val resolvedLabel = remember(widget.providerComponent) {
+                widgetHostController.resolveProviderLabel(widget.providerComponent)
+            }
+            val fallbackName = remember(widget.providerComponent) {
+                widget.providerComponent.substringBefore('/').substringAfterLast('.')
+            }
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                ),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(16.dp))
+                    .pointerInput(widget.appWidgetId) {
+                        detectTapGestures(
+                            onTap = { if (!isHomeEditMode) currentOnRestorePlaceholder() },
+                            onLongPress = { currentOnLongClick() },
+                        )
+                    },
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Widgets,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = if (resolvedLabel != null) {
+                            stringResource(R.string.widget_restore_tap_label, resolvedLabel)
+                        } else {
+                            stringResource(R.string.widget_restore_not_installed, fallbackName)
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         } else {
             Surface(

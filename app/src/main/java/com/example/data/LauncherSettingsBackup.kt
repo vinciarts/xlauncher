@@ -6,6 +6,7 @@ import com.example.model.HomeGridEngine
 import com.example.model.IconShape
 import com.example.model.LauncherSettings
 import com.example.model.PlacedHomeApp
+import com.example.model.PlacedWidget
 import com.example.model.SwipeDirection
 import com.example.model.WebSearchEngine
 import kotlinx.collections.immutable.toImmutableList
@@ -26,6 +27,7 @@ data class RestoredLauncherSettings(
     val homeGridColumns: Int,
     val homeGridRows: Int,
     val placedHomeApps: List<PlacedHomeApp>,
+    val placedWidgets: List<PlacedWidget>,
     val dockKeys: List<String>,
     val dockMaxItems: Int,
     val appGestures: Map<String, Map<SwipeDirection, String>>,
@@ -82,6 +84,22 @@ object LauncherSettingsBackup {
             )
         }
         root.put("placedHomeApps", homeAppsArr)
+
+        val widgetsArr = JSONArray()
+        for (widget in settings.placedWidgets) {
+            if (widget.providerComponent.isBlank()) continue
+            widgetsArr.put(
+                JSONObject().apply {
+                    put("providerComponent", widget.providerComponent)
+                    put("pageIndex", widget.pageIndex)
+                    put("cellX", widget.cellX)
+                    put("cellY", widget.cellY)
+                    put("spanX", widget.spanX)
+                    put("spanY", widget.spanY)
+                }
+            )
+        }
+        root.put("placedWidgets", widgetsArr)
 
         val dockArr = JSONArray()
         settings.dockKeys.forEach { dockArr.put(it) }
@@ -188,6 +206,35 @@ object LauncherSettingsBackup {
                     PlacedHomeApp(
                         componentKey = key,
                         pageIndex = page,
+                        cellX = cx,
+                        cellY = cy,
+                    )
+                )
+            }
+        }
+
+        val placedWidgets = mutableListOf<PlacedWidget>()
+        val widgetsArr = root.optJSONArray("placedWidgets")
+        if (widgetsArr != null) {
+            var nextPlaceholderId = -1
+            for (i in 0 until widgetsArr.length()) {
+                val obj = widgetsArr.optJSONObject(i) ?: continue
+                val provider = obj.optString("providerComponent", "").trim()
+                if (provider.isEmpty()) continue
+                val page = obj.optInt("pageIndex", 0).coerceIn(0, homePageCount - 1)
+                val sx = obj.optInt("spanX", 2).coerceIn(1, homeGridColumns)
+                val sy = obj.optInt("spanY", 2).coerceIn(1, homeGridRows)
+                val rawX = obj.optInt("cellX", -1)
+                val rawY = obj.optInt("cellY", -1)
+                val cx = if (rawX in 0 until homeGridColumns) rawX else -1
+                val cy = if (rawY in 0 until homeGridRows) rawY else -1
+                placedWidgets.add(
+                    PlacedWidget(
+                        appWidgetId = nextPlaceholderId--,
+                        pageIndex = page,
+                        spanX = sx,
+                        spanY = sy,
+                        providerComponent = provider,
                         cellX = cx,
                         cellY = cy,
                     )
@@ -339,6 +386,7 @@ object LauncherSettingsBackup {
             homeGridColumns = homeGridColumns,
             homeGridRows = homeGridRows,
             placedHomeApps = placedHomeApps,
+            placedWidgets = placedWidgets,
             dockKeys = dockKeys,
             dockMaxItems = dockMaxItems,
             appGestures = appGestures,

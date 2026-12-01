@@ -197,6 +197,9 @@
     <string name="widget_resize_height">高度（行）</string>
     <string name="widget_add_error">无法添加该小组件</string>
     <string name="widget_unavailable_label">小组件不可用</string>
+    <string name="widget_restore_tap_label">点击恢复 · %1$s</string>
+    <string name="widget_restore_not_installed">未安装应用 · %1$s</string>
+    <string name="widget_restore_app_missing">请先安装提供该小组件的应用</string>
 
     <!-- Universal Search & Sources -->
     <string name="search_universal_placeholder">搜索应用、联系人、文件…</string>
