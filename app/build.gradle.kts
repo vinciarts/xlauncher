@@ -17,7 +17,8 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
-  val releaseKeystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
+  val releaseKeystorePath = System.getenv("KEYSTORE_PATH")
+    ?: "${System.getProperty("user.home")}/xlauncher-release.jks"
   val hasReleaseKeystore = file(releaseKeystorePath).exists() &&
     !System.getenv("STORE_PASSWORD").isNullOrBlank() &&
     !System.getenv("KEY_PASSWORD").isNullOrBlank()
@@ -26,7 +27,7 @@ android {
     create("release") {
       storeFile = file(releaseKeystorePath)
       storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "upload"
+      keyAlias = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "xlauncher"
       keyPassword = System.getenv("KEY_PASSWORD")
     }
     create("debugConfig") {
