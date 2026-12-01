@@ -2,7 +2,6 @@ package com.example.data
 
 import android.content.Context
 import android.net.Uri
-import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -30,72 +29,7 @@ import java.util.UUID
 
 private const val CURRENT_SCHEMA_VERSION = 2
 private const val PREF_PAGE_SEP = ";"
-private const val PREF_ITEM_SEP = ","
-private const val PREF_KV_SEP = ":"
 private const val PREF_WIDGET_FIELD_SEP = "|"
-
-private object PrefKeys {
-    val SCHEMA_VERSION = intPreferencesKey("schema_version")
-    val LEGACY_HOME_PAGES_DATA = stringPreferencesKey("home_pages_data")
-    val HOME_APPS_GRID = stringPreferencesKey("home_apps_grid")
-    val SEARCH_THIRD_PARTY_PACKAGES = stringPreferencesKey("search_third_party_packages")
-    val SEARCH_THIRD_PARTY_APPS_ENABLED = booleanPreferencesKey("search_third_party_apps_enabled")
-}
-
-private object LauncherPrefsMigration : DataMigration<Preferences> {
-    override suspend fun shouldMigrate(currentData: Preferences): Boolean =
-        (currentData[PrefKeys.SCHEMA_VERSION] ?: 1) < CURRENT_SCHEMA_VERSION
-
-    override suspend fun migrate(currentData: Preferences): Preferences {
-        val mutable = currentData.toMutablePreferences()
-        val version = currentData[PrefKeys.SCHEMA_VERSION] ?: 1
-        if (version < 2) {
-            // Migrate v1 home_pages_data -> home_apps_grid if grid is not yet populated
-            if (mutable[PrefKeys.HOME_APPS_GRID] == null) {
-                val legacyPages = decodeLegacyHomePages(mutable[PrefKeys.LEGACY_HOME_PAGES_DATA])
-                if (legacyPages.isNotEmpty()) {
-                    val migratedApps = mutableListOf<PlacedHomeApp>()
-                    legacyPages.entries.sortedBy { it.key }.forEach { (page, keys) ->
-                        keys.distinct().forEach { key ->
-                            migratedApps.add(
-                                PlacedHomeApp(componentKey = key, pageIndex = page, cellX = -1, cellY = -1)
-                            )
-                        }
-                    }
-                    mutable[PrefKeys.HOME_APPS_GRID] = encodePlacedHomeAppsHelper(migratedApps)
-                }
-            }
-            mutable.remove(PrefKeys.LEGACY_HOME_PAGES_DATA)
-
-            // Migrate v1 search_third_party_packages -> search_third_party_apps_enabled
-            if (mutable[PrefKeys.SEARCH_THIRD_PARTY_APPS_ENABLED] == null &&
-                mutable[PrefKeys.SEARCH_THIRD_PARTY_PACKAGES] != null
-            ) {
-                val hadSelected = decodeEncodedListHelper(mutable[PrefKeys.SEARCH_THIRD_PARTY_PACKAGES]).isNotEmpty()
-                mutable[PrefKeys.SEARCH_THIRD_PARTY_APPS_ENABLED] = hadSelected
-            }
-            mutable.remove(PrefKeys.SEARCH_THIRD_PARTY_PACKAGES)
-        }
-        mutable[PrefKeys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
-        return mutable.toPreferences()
-    }
-
-    override suspend fun cleanUp() = Unit
-}
-
-private fun decodeLegacyHomePages(raw: String?): Map<Int, List<String>> {
-    if (raw.isNullOrBlank()) return emptyMap()
-    val result = linkedMapOf<Int, List<String>>()
-    raw.split(PREF_PAGE_SEP).forEach { segment ->
-        val sep = segment.indexOf(PREF_KV_SEP)
-        if (sep > 0) {
-            val page = segment.substring(0, sep).toIntOrNull() ?: return@forEach
-            val items = segment.substring(sep + 1).split(PREF_ITEM_SEP).filter { it.isNotBlank() }
-            if (items.isNotEmpty()) result[page] = items
-        }
-    }
-    return result
-}
 
 private fun encodePlacedHomeAppsHelper(apps: List<PlacedHomeApp>): String =
     apps.joinToString(PREF_PAGE_SEP) { a ->
@@ -110,19 +44,18 @@ private fun decodeEncodedListHelper(raw: String?): List<String> =
 
 private val Context.launcherDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "xlauncher_prefs",
-    produceMigrations = { listOf(LauncherPrefsMigration) },
 )
 
 class LauncherPreferencesRepository(private val context: Context) {
 
     private object Keys {
-        val SCHEMA_VERSION = PrefKeys.SCHEMA_VERSION
+        val SCHEMA_VERSION = intPreferencesKey("schema_version")
         val HOME_PAGE_COUNT = intPreferencesKey("home_page_count")
         val HOME_LOOP_PAGING = booleanPreferencesKey("home_loop_paging")
         val HOME_SHOW_APP_LABELS = booleanPreferencesKey("home_show_app_labels")
         val HOME_GRID_COLUMNS = intPreferencesKey("home_grid_columns")
         val HOME_GRID_ROWS = intPreferencesKey("home_grid_rows")
-        val HOME_APPS_GRID = PrefKeys.HOME_APPS_GRID
+        val HOME_APPS_GRID = stringPreferencesKey("home_apps_grid")
         val PLACED_WIDGETS = stringPreferencesKey("placed_widgets")
         val DOCK_KEYS = stringPreferencesKey("dock_keys")
         val DOCK_MAX_ITEMS = intPreferencesKey("dock_max_items")
@@ -146,7 +79,7 @@ class LauncherPreferencesRepository(private val context: Context) {
         val SEARCH_CONTACTS_ENABLED = booleanPreferencesKey("search_contacts_enabled")
         val SEARCH_FILES_ENABLED = booleanPreferencesKey("search_files_enabled")
         val SEARCH_FILE_TREE_URIS = stringPreferencesKey("search_file_tree_uris")
-        val SEARCH_THIRD_PARTY_APPS_ENABLED = PrefKeys.SEARCH_THIRD_PARTY_APPS_ENABLED
+        val SEARCH_THIRD_PARTY_APPS_ENABLED = booleanPreferencesKey("search_third_party_apps_enabled")
         val SEARCH_WEB_ENABLED = booleanPreferencesKey("search_web_enabled")
         val SEARCH_WEB_ENGINE = stringPreferencesKey("search_web_engine")
     }
